@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>thugs of Tamil</title>
+<style>
+:root{--bg:#5b21b6;--card:#fff;--text:#1d2230;--muted:#6b7280;--accent:#16a34a;--line:#e5e7eb;--me:#ede9fe;--other:#f1f5f9}
+@media (prefers-color-scheme:dark){:root{--bg:#2e1065;--card:#1b1633;--text:#ece8f8;--muted:#a79fc4;--line:#2f2850;--me:#3b2a78;--other:#251f45;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);font-family:system-ui,-apple-system,"Noto Sans Tamil",sans-serif;color:#fff}
+.screen{display:none;min-height:100%;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:14px}
+.screen.on{display:flex}
+h1{margin:0;font-size:28px}
+p{margin:0;opacity:.9;max-width:320px;line-height:1.5}
+.logo{font-size:56px}
+button{width:100%;max-width:300px;padding:14px;border:0;border-radius:30px;background:var(--accent);color:#fff;font-size:17px;font-weight:600}
+.link{background:none;text-decoration:underline;font-size:16px}
+input{width:100%;max-width:300px;padding:13px;border-radius:12px;border:0;font-size:16px;background:#fff;color:#1d2230}
+.err{color:#fecaca;min-height:18px;font-size:14px}
+#chat{background:var(--card);color:var(--text);padding:0;justify-content:flex-start;align-items:stretch;height:100%}
+#chat header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:600}
+#chat header span{color:var(--muted);font-weight:400;font-size:14px}
+#chat header button{width:auto;padding:6px 12px;font-size:14px;border-radius:20px;background:var(--bg);color:#fff}
+#users{display:none;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px;text-align:left;background:var(--other)}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.m{max-width:80%;padding:8px 12px;border-radius:14px;background:var(--other);word-wrap:break-word}
+.m.me{align-self:flex-end;background:var(--me)}
+.m b{display:block;font-size:12px;color:#7c3aed;margin-bottom:2px}
+.sys{align-self:center;font-size:12px;color:var(--muted)}
+#f{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+#f input{flex:1;border:1px solid var(--line);background:var(--card);color:var(--text);max-width:none;min-width:0}
+#f button{width:auto;border-radius:12px;padding:12px 18px}
+</style>
+</head>
+<body>
+<div class="screen on" id="home">
+  <div class="logo">💬</div>
+  <h1>Tamil Friends Chat</h1>
+  <p>Nanbargaloda pesalaam, pudhu friends pidikkalaam. Free ah join pannunga!</p>
+  <button onclick="show('login')">Login</button>
+  <button onclick="guest()">Guest login</button>
+  <p>Pudhusa vandhirukeengala?</p>
+  <button class="link" onclick="show('reg')">Register now</button>
+</div>
+
+<div class="screen" id="login">
+  <h1>Login</h1>
+  <input id="lu" placeholder="Username">
+  <input id="lp" type="password" placeholder="Password">
+  <div class="err" id="le"></div>
+  <button onclick="login()">Login</button>
+  <button class="link" onclick="show('home')">Back</button>
+</div>
+
+<div class="screen" id="reg">
+  <h1>Register</h1>
+  <input id="ru" placeholder="Username" maxlength="20">
+  <input id="rp" type="password" placeholder="Password">
+  <div class="err" id="re"></div>
+  <button onclick="register()">Create account</button>
+  <button class="link" onclick="show('home')">Back</button>
+</div>
+
+<div class="screen" id="chat">
+  <header>💬 Chat Room <span id="who"></span><button onclick="toggleUsers()" id="ub">👥 0</button></header>
+  <div id="users"></div>
+  <div id="msgs"></div>
+  <form id="f"><input id="txt" placeholder="Message type pannunga..." autocomplete="off" maxlength="500"><button>Send</button></form>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+var socket = io(), me = "", msgs = document.getElementById("msgs");
+
+function show(id){
+  var s = document.querySelectorAll(".screen");
+  for (var i = 0; i < s.length; i++) s[i].classList.remove("on");
+  document.getElementById(id).classList.add("on");
+}
+function addMsg(who, text){
+  var d = document.createElement("div");
+  d.className = "m" + (who === me ? " me" : "");
+  var b = document.createElement("b"); b.textContent = who;
+  var t = document.createElement("div"); t.textContent = text;
+  d.appendChild(b); d.appendChild(t);
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+function addSys(text){
+  var d = document.createElement("div");
+  d.className = "sys"; d.textContent = text;
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+function done(res, errId){
+  if (res.ok){
+    me = res.name;
+    document.getElementById("who").textContent = me;
+    show("chat");
+  } else if (errId){
+    document.getElementById(errId).textContent = res.msg;
+  }
+}
+function guest(){ socket.emit("guest", {}, function(r){ done(r); }); }
+function register(){
+  socket.emit("register", { name: document.getElementById("ru").value, pass: document.getElementById("rp").value },
+    function(r){ done(r, "re"); });
+}
+function login(){
+  socket.emit("login", { name: document.getElementById("lu").value, pass: document.getElementById("lp").value },
+    function(r){ done(r, "le"); });
+}
+function toggleUsers(){
+  var u = document.getElementById("users");
+  u.style.display = u.style.display === "block" ? "none" : "block";
+}
+socket.on("message", function(m){ addMsg(m.name, m.text); });
+socket.on("system", addSys);
+socket.on("users", function(list){
+  document.getElementById("ub").textContent = "👥 " + list.length;
+  document.getElementById("users").textContent = "Online: " + list.join(", ");
+});
+document.getElementById("f").onsubmit = function(e){
+  e.preventDefault();
+  var i = document.getElementById("txt"), v = i.value.trim();
+  if (!v) return;
+  socket.emit("message", v);
+  i.value = "";
+};
+</script>
+</body>
+  </html>
